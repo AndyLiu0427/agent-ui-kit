@@ -1,0 +1,204 @@
+/*
+ * Everything a host page may want to change is a --aui-* variable.
+ * light-dark() follows the page's color-scheme, so there is one set of
+ * tokens and no theme class to keep in sync.
+ */
+:root {
+  --aui-surface: light-dark(#ffffff, #13233a);
+  --aui-well: light-dark(#eef5fc, #0c1a2c);
+  --aui-ink: light-dark(#0d1b2e, #edf4fc);
+  --aui-muted: light-dark(#4a5a70, #a9bad0);
+  --aui-line: light-dark(#cddceb, #2c4160);
+  --aui-accent: light-dark(#1b43d8, #9db8ff);
+  --aui-on-accent: light-dark(#ffffff, #0b1833);
+  --aui-ok: light-dark(#126b3e, #7fd9a6);
+  --aui-bad: light-dark(#b0261c, #ffa89f);
+  --aui-radius: 12px;
+  --aui-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --aui-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.aui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.aui-numbers { font-variant-numeric: tabular-nums; }
+.aui-scroll { overflow-x: auto; }
+
+/* ---------- button ---------- */
+
+.aui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--aui-line);
+  border-radius: 8px;
+  background: var(--aui-surface);
+  color: var(--aui-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 140ms var(--aui-ease-out), background-color 140ms ease, border-color 140ms ease;
+}
+.aui-button:active:not(:disabled) { transform: scale(0.97); }
+.aui-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.aui-button[data-variant="primary"] { background: var(--aui-accent); border-color: var(--aui-accent); color: var(--aui-on-accent); }
+.aui-button[data-variant="danger"] { border-color: var(--aui-bad); color: var(--aui-bad); }
+@media (hover: hover) and (pointer: fine) {
+  .aui-button:hover:not(:disabled) { border-color: var(--aui-ink); }
+}
+@media (pointer: coarse) {
+  .aui-button { min-height: 44px; }
+}
+:is(.aui-button, .aui-tool-head, .aui-approval textarea, .aui-approval-outcome p):focus-visible {
+  outline: 2px solid var(--aui-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- StreamingMessage ---------- */
+
+.aui-message { color: var(--aui-ink); }
+.aui-message-text {
+  margin: 0;
+  max-width: 65ch;
+  min-height: 1.55em;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* balance and pretty would re-break earlier lines as text arrives */
+  text-wrap: wrap;
+}
+.aui-message[data-status="streaming"] .aui-word { animation: aui-fade 180ms ease-out; }
+.aui-caret {
+  position: relative;
+}
+.aui-caret::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1px;
+  bottom: 0.05em;
+  width: 2px;
+  height: 1em;
+  background: var(--aui-accent);
+}
+.aui-thinking { color: var(--aui-muted); animation: aui-breathe 1.4s ease-in-out infinite; }
+.aui-message-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.aui-note { color: var(--aui-muted); font-size: 14px; }
+.aui-note[data-tone="bad"] { color: var(--aui-bad); }
+
+/* ---------- ToolCallCard ---------- */
+
+.aui-tool { border-radius: var(--aui-radius); background: var(--aui-well); color: var(--aui-ink); font-size: 14px; }
+.aui-tool-head {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto 16px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--aui-radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.aui-tool-icon { display: grid; color: var(--aui-muted); animation: aui-pop 180ms var(--aui-ease-out); }
+.aui-tool[data-status="running"] .aui-tool-icon { color: var(--aui-accent); }
+.aui-tool[data-status="succeeded"] .aui-tool-icon { color: var(--aui-ok); }
+.aui-tool[data-status="failed"] :is(.aui-tool-icon, .aui-tool-state) { color: var(--aui-bad); }
+.aui-tool-name { font-family: var(--aui-mono); font-size: 13px; overflow-wrap: anywhere; }
+.aui-tool-state { color: var(--aui-muted); font-variant-numeric: tabular-nums; }
+.aui-tool-chevron { display: grid; color: var(--aui-muted); transition: transform 180ms var(--aui-ease-out); }
+.aui-tool-chevron[data-open="true"] { transform: rotate(180deg); }
+.aui-tool-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px 12px 40px;
+  color: var(--aui-bad);
+}
+.aui-tool-body { padding: 2px 14px 14px 40px; animation: aui-fade 180ms ease-out; }
+.aui-tool-body[hidden] { display: none; }
+.aui-tool-body h4 { margin: 10px 0 4px; color: var(--aui-muted); font-size: 13px; font-weight: 600; }
+.aui-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.aui-table :is(th, td) { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--aui-line); text-align: start; }
+.aui-table tr:last-child td { border-bottom: 0; }
+.aui-table th { font-weight: 600; white-space: nowrap; }
+.aui-table [data-number] { text-align: end; }
+.aui-pairs { margin: 0; }
+.aui-pairs div { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.aui-pairs dt { color: var(--aui-muted); }
+.aui-pairs dd { margin: 0; font-family: var(--aui-mono); font-size: 13px; overflow-wrap: anywhere; }
+.aui-json { margin: 0; font-family: var(--aui-mono); font-size: 13px; }
+
+/* ---------- ApprovalCard ---------- */
+
+.aui-approval {
+  padding: 18px;
+  border: 2px solid var(--aui-line);
+  border-radius: var(--aui-radius);
+  background: var(--aui-surface);
+  color: var(--aui-ink);
+  font-size: 15px;
+}
+.aui-approval[data-status="pending"] { border-color: var(--aui-accent); }
+.aui-approval h3 { margin: 0 0 12px; font-size: 18px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.aui-approval dl { margin: 0; }
+.aui-approval dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.aui-approval dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 4px 0; }
+.aui-approval-facts dt { color: var(--aui-muted); }
+.aui-approval .aui-approval-amount { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.aui-approval .aui-approval-changes { margin-top: 10px; padding: 8px 14px; border-radius: 8px; background: var(--aui-well); }
+.aui-approval-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.aui-approval-terms { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 12px 0 0; color: var(--aui-muted); font-size: 14px; }
+.aui-approval-form { margin-top: 16px; animation: aui-fade 180ms ease-out; }
+.aui-approval-form label { display: block; margin-bottom: 6px; font-weight: 600; }
+.aui-approval-form textarea {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--aui-muted);
+  border-radius: 8px;
+  background: var(--aui-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 16px; /* below 16px iPhones zoom the page on focus */
+  resize: vertical;
+}
+.aui-approval-form .aui-approval-actions { margin-top: 10px; }
+.aui-approval-outcome { margin-top: 16px; animation: aui-fade 200ms ease-out; }
+.aui-approval-outcome p { display: flex; align-items: center; gap: 8px; margin: 0; border-radius: 4px; font-weight: 600; }
+.aui-approval-outcome svg { flex: none; }
+.aui-approval[data-status="approved"] .aui-approval-outcome p { color: var(--aui-ok); }
+.aui-approval[data-status="rejected"] .aui-approval-outcome p { color: var(--aui-bad); }
+.aui-approval-outcome blockquote { margin: 6px 0 0 24px; color: var(--aui-muted); overflow-wrap: anywhere; }
+
+/* ---------- motion ---------- */
+
+.aui-spin { animation: aui-turn 700ms linear infinite; }
+@keyframes aui-turn { to { transform: rotate(360deg); } }
+@keyframes aui-fade { from { opacity: 0; } }
+@keyframes aui-pop { from { opacity: 0; transform: scale(0.8); } }
+@keyframes aui-breathe { 50% { opacity: 0.55; } }
+
+/* Fades stay, movement goes. The spinner slows down instead of stopping, so "running" still reads as running. */
+@media (prefers-reduced-motion: reduce) {
+  .aui-spin { animation-duration: 3s; }
+  .aui-tool-icon { animation-name: aui-fade; }
+  .aui-thinking { animation: none; }
+  .aui-button, .aui-tool-chevron { transition: none; }
+  .aui-button:active:not(:disabled) { transform: none; }
+}

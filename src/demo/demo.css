@@ -1,0 +1,164 @@
+.wrap { width: min(1200px, 100% - 40px); margin-inline: auto; }
+
+/* ---------- first screen ---------- */
+
+.hero { background: var(--field); }
+.hero .wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  padding-block: 36px 48px;
+}
+.hero h1 { margin: 0; max-width: 15em; font-size: clamp(32px, 4.4vw, 50px); font-weight: 800; line-height: 1.05; letter-spacing: -0.025em; }
+.hero-words p { margin: 14px 0 0; max-width: 34em; color: var(--soft); font-size: 17px; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.hero-actions a { text-decoration: none; }
+
+@media (min-width: 900px) {
+  .hero .wrap {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 460px);
+    grid-template-rows: auto 1fr;
+    column-gap: 56px;
+    min-height: min(820px, 100svh);
+  }
+  .run { grid-column: 2; grid-row: 1 / 3; }
+  .shelf { align-self: end; }
+}
+
+/* ---------- run panel ---------- */
+
+.run {
+  display: flex;
+  flex-direction: column;
+  height: min(680px, 82svh);
+  min-height: 480px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--aui-surface);
+  color: var(--aui-ink);
+  box-shadow: 0 1px 2px rgb(13 40 80 / 0.12), 0 18px 40px -12px rgb(13 40 80 / 0.32);
+}
+@media (min-width: 900px) { .run { align-self: center; } }
+.run-log {
+  flex: 1;
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--aui-line) transparent;
+}
+.run-log:focus-visible { outline-offset: -4px; border-radius: 18px; }
+.run-ask {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 18px auto;
+  padding: 8px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--aui-accent);
+  color: var(--aui-on-accent);
+}
+.run-item { animation: run-in 220ms var(--aui-ease-out); }
+.run-item + .run-item { margin-top: 14px; }
+.run-item:has(.aui-tool) + .run-item:has(.aui-tool) { margin-top: 6px; }
+.run-error { margin: 0; color: var(--aui-bad); }
+.run-idle { display: grid; align-content: center; justify-items: start; gap: 18px; height: 100%; padding: 0 12px; }
+.run-idle p { margin: 0; max-width: 22em; font-size: 19px; line-height: 1.45; }
+.run-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  padding: 0 10px 0 20px;
+  border-top: 1px solid var(--aui-line);
+  color: var(--aui-muted);
+  font-size: 14px;
+}
+@keyframes run-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ---------- shelf ---------- */
+
+.shelf {
+  --glass: light-dark(#ffffff, #dcebfa);
+  --empty: light-dark(#5e93c6, #44678f);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shelf-row { position: relative; aspect-ratio: 320 / 56; border-bottom: 5px solid light-dark(#12386b, #6f97c6); }
+.shelf-layer { position: absolute; inset: 0; width: 100%; height: 100%; transition: clip-path 700ms var(--aui-ease-out); }
+.shelf p { margin: 8px 0 0; font-size: 14px; line-height: 1.35; }
+.shelf p span { display: block; min-height: 2.7em; color: var(--soft); font-variant-numeric: tabular-nums; }
+.is-empty path, .is-empty ellipse { fill: none; stroke: none; }
+.is-empty .body { stroke: var(--empty); stroke-width: 1.5; }
+.is-coming { opacity: 0.5; }
+[data-sent="true"] .is-coming { opacity: 0.78; }
+.is-coming, .is-here { --body: var(--glass); }
+.shelf-layer .seam { fill: none; stroke: none; }
+.is-here .seam, .is-coming .seam { stroke: var(--body); stroke-width: 1.5; }
+.is-here .body, .is-coming .body { fill: var(--body); }
+.is-here .mark, .is-coming .mark { fill: var(--mark); }
+.is-here .cap, .is-coming .cap { fill: var(--cap); }
+[data-shape="bottle"] { --mark: #1b43d8; --cap: #1b43d8; }
+[data-shape="carton"] :is(.is-here, .is-coming) { --body: #f2dcae; --mark: #c4602a; --cap: #c4602a; }
+[data-shape="bag"] :is(.is-here, .is-coming) { --body: light-dark(#7a3f2b, #a3603f); --mark: #f2dcae; --cap: light-dark(#56281a, #7a3f2b); }
+[data-shape="cup"] { --mark: #7a3f2b; --cap: light-dark(#0d1b2e, #7ea6d6); }
+
+/* ---------- states ---------- */
+
+.states { padding-block: 80px 88px; }
+.states h2 { margin: 0; font-size: clamp(26px, 3vw, 36px); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+.states .lead { margin: 10px 0 0; color: var(--soft); }
+.gallery { display: grid; gap: 64px; margin-top: 44px; }
+.specimen { display: grid; gap: 16px 48px; padding-top: 28px; border-top: 1px solid var(--line); }
+.specimen > * { min-width: 0; }
+.specimen h3 { margin: 0; font-size: 21px; font-weight: 700; }
+.specimen header p { margin: 6px 0 0; max-width: 36em; color: var(--soft); }
+.specimen-states { display: flex; flex-wrap: wrap; gap: 4px; margin-inline: -12px; }
+.specimen-states button {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.specimen-states button[aria-pressed="true"] { background: var(--field); color: var(--ink); font-weight: 600; }
+.specimen-states button:focus-visible { outline: 2px solid var(--aui-accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .specimen-states button:hover { color: var(--ink); } }
+@media (pointer: coarse) { .specimen-states button { min-height: 44px; } }
+.specimen-code { position: relative; align-self: start; }
+.specimen-code pre {
+  margin: 0;
+  padding: 16px 18px 64px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: var(--aui-well);
+  font: 13px/1.6 var(--aui-mono);
+}
+.copy { position: absolute; inset-inline-start: 14px; bottom: 12px; }
+
+@media (min-width: 900px) {
+  .specimen { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); grid-template-rows: auto auto 1fr; }
+  .specimen > * { grid-column: 1; }
+  .specimen-code { grid-column: 2; grid-row: 1 / 4; }
+}
+/* Room for the tallest state, so picking another one does not move the page. */
+.specimen:nth-child(1) .specimen-stage { min-height: 130px; }
+.specimen:nth-child(2) .specimen-stage { min-height: 330px; }
+.specimen:nth-child(3) .specimen-stage { min-height: 440px; }
+.specimen-stage > * { max-width: 520px; }
+
+footer { background: var(--field); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 40px; padding-block: 28px; }
+footer p { margin: 0; max-width: 46em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .run-item { animation-name: aui-fade; }
+  .shelf-layer { transition: none; }
+}

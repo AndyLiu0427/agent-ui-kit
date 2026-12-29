@@ -1,122 +1,50 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { Gallery } from "./demo/Gallery";
+import { RunPanel } from "./demo/RunPanel";
+import { StockShelf } from "./demo/StockShelf";
+import { coffeeRestock } from "./replays/coffee-restock";
+import { useReplay } from "./use-replay";
+import "./demo/demo.css";
 
-function App() {
-  const [count, setCount] = useState(0)
+const REPO = "https://github.com/AndyLiu0427/agent-ui-kit";
+
+export default function App() {
+  const { run, phase, expiresAt, play, stop, decide } = useReplay(coffeeRestock);
 
   return (
     <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      <main>
+        <section className="hero">
+          <div className="wrap">
+            <div className="hero-words">
+              <h1>Show what your agent is doing. Ask before it acts.</h1>
+              <p>React components for the parts of an AI agent that people need to see: its replies, its tool calls, and the moment it needs a yes.</p>
+              <div className="hero-actions">
+                <button type="button" className="aui-button" data-variant="primary" onClick={play}>
+                  {phase === "idle" ? "Watch a run" : "Start the run again"}
+                </button>
+                <a className="aui-button" href={REPO}>View on GitHub</a>
+              </div>
+            </div>
+            <RunPanel run={run} phase={phase} expiresAt={expiresAt} onPlay={play} onStop={stop} onDecide={decide} />
+            <StockShelf run={run} />
+          </div>
+        </section>
 
-      <div className="ticks"></div>
+        <section className="states">
+          <div className="wrap">
+            <h2>Every state, not only the good one</h2>
+            <p className="lead">Pick a state to see it. The buttons inside each component work too.</p>
+            <Gallery />
+          </div>
+        </section>
+      </main>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      <footer>
+        <div className="wrap">
+          <p>Alley Coffee and Riverside Supply are made up, and so is every number here. The run is a recorded list of events, so no order is ever sent.</p>
+          <a href={REPO}>Source on GitHub</a>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+      </footer>
     </>
-  )
+  );
 }
-
-export default App
