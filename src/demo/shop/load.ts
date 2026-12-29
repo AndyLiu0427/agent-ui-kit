@@ -17,7 +17,7 @@ interface ModelData {
   meshes: MeshData[];
 }
 
-export const PICTURES = ["wide", "wide_after", "shelf", "tablet", "order", "order_paper", "order_bare"] as const;
+export const PICTURES = ["wide", "wide_after", "shelf", "tablet", "order", "order_paper", "order_bare", "wide_behind", "shelf_behind", "tablet_behind", "order_behind"] as const;
 export type Picture = (typeof PICTURES)[number];
 
 export interface ShopAssets {

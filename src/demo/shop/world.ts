@@ -35,8 +35,8 @@ const DEPTH_SIZE = 1536;
 const SLOT_Z = 1.523;
 /** How far the soft shadow of the paper reaches. */
 const EDGE = 0.018;
-/** The picture without the stamp is only the part around its pad: left, right, bottom, top. */
-const BARE = [0.44, 0.72, 0.36, 0.74];
+/** Metres from the camera to what it looks at. From closer by, the head moves less. */
+const REACH: Record<Pose, number> = { wide: 3.5, shelf: 2.5, tablet: 0.8, order: 0.9 };
 /** Where the stamp lands, seen from the middle of the paper. */
 const MARK = { x: 0.032, z: 0.083 };
 
@@ -48,6 +48,7 @@ const makeCanvas: MakeCanvas = (width, height) => {
 };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const poseOf = (name: Picture) => name.split("_")[0] as Pose;
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
 
 /** Lets the browser draw a frame before the next piece of work, so the page never stops while the shop is built. */
@@ -92,6 +93,8 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
   const roomLook = project({ baked: assets.room });
   const room = place("room", roomLook);
   rest(room, roomLook);
+  /** Everything that stands in the room and never moves. */
+  const props = place("props", roomLook);
 
   const items = [...shapes.keys()].filter((name) => name.startsWith("item_")).map((name) => {
     const look = project({ baked: assets.stock });
@@ -128,7 +131,7 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
     mesh.applyMatrix4(new Matrix4().fromArray(matrix));
     rest(mesh, look);
     scene.add(mesh);
-    return { faces, look };
+    return { faces, look, mesh };
   });
 
   const display = painted(1024, 716);
@@ -175,30 +178,35 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
     name, { ...pose, p: new Vector3(...pose.p), q: new Quaternion(...pose.q) },
   ])) as Record<Pose, Omit<PoseData, "p" | "q"> & { p: Vector3; q: Quaternion }>;
 
-  const inTheWay = [paper, shadow, paperShadow];
+  const shades = [shadow, paperShadow];
+  const loose = [props, displayMesh, ...tags.map((tag) => tag.mesh)];
   const plain = keep(new MeshBasicMaterial({ colorWrite: false }));
-  const createPlate = (name: Picture): Plate & { target: WebGLRenderTarget } => {
+  const createShot = (name: Picture) => {
     // Only the depth is used, so the color takes one byte per pixel.
     const target = keep(new WebGLRenderTarget(DEPTH_SIZE, Math.round(DEPTH_SIZE / 1.6), { format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter }));
     target.depthTexture = new DepthTexture(target.width, target.height, UnsignedIntType);
     return { picture: pictures[name], depth: target.depthTexture, matrix: new Matrix4(), target };
   };
-  const plates = Object.fromEntries(PICTURES.map((name) => [name, createPlate(name)])) as Record<Picture, ReturnType<typeof createPlate>>;
+  const shots = Object.fromEntries(PICTURES.map((name) => [name, createShot(name)])) as Record<Picture, ReturnType<typeof createShot>>;
+  const createPlate = (name: Picture): Plate => ({ ...shots[name], behind: shots[`${poseOf(name)}_behind`] });
+  const plates = Object.fromEntries(PICTURES.map((name) => [name, createPlate(name)])) as Record<Picture, Plate>;
   const measure = (name: Picture) => {
-    const { target, matrix } = plates[name];
-    const pose = poses[name.split("_")[0] as Pose];
+    const { target, matrix } = shots[name];
+    const pose = poses[poseOf(name)];
     aim(pose);
-    const isBare = name === "order_bare";
-    const [left, right, bottom, top] = isBare ? BARE : [0, 1, 0, 1];
-    const x = (at: number) => mix(pose.x[0], pose.x[1], at) * NEAR;
-    const y = (at: number) => mix(pose.y[0], pose.y[1], at) * NEAR;
-    camera.projectionMatrix.makePerspective(x(left), x(right), y(top), y(bottom), NEAR, FAR, camera.coordinateSystem);
+    camera.projectionMatrix.makePerspective(
+      pose.x[0] * NEAR, pose.x[1] * NEAR, pose.y[1] * NEAR, pose.y[0] * NEAR, NEAR, FAR, camera.coordinateSystem,
+    );
     // Everything where it was in the picture.
-    stamp.visible = !isBare;
+    const isBehind = name.endsWith("_behind");
+    for (const thing of loose) thing.visible = !isBehind;
+    stamp.visible = !isBehind && name !== "order_bare";
     stamp.position.copy(pad);
-    for (const thing of inTheWay) thing.visible = false;
+    for (const shade of shades) shade.visible = false;
+    paper.visible = name === "order_paper";
+    paper.position.z = paperZ;
     for (const item of items) {
-      item.mesh.visible = name === "wide_after" || item.isStocked;
+      item.mesh.visible = !isBehind && (name === "wide_after" || item.isStocked);
       item.mesh.position.y = item.restingY;
     }
     scene.overrideMaterial = plain;
@@ -208,13 +216,13 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
     renderer.setRenderTarget(null);
     scene.overrideMaterial = null;
     stamp.visible = true;
+    for (const thing of loose) thing.visible = true;
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   };
   for (const name of PICTURES) {
     measure(name);
     await breathe();
   }
-  // The paper is almost flat on the counter, so the counter's depth is right for it too.
   paperLook.use(plates.order_paper, plates.order_paper, 0);
   for (const look of [roomLook, stampLook, displayLook, paperLook, ...tags.map((tag) => tag.look), ...items.map((item) => item.look)]) look.fallBackTo(plates.wide);
   for (const item of items) if (!item.isStocked) item.look.use(plates.wide_after, plates.wide_after, 0);
@@ -261,7 +269,7 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
     eye.p.lerpVectors(a.p, b.p, t);
     eye.q.slerpQuaternions(a.q, b.q, t);
     // Moving the head shows that this is a room and not a photo.
-    eye.p.add(side.set(pointer.x * 0.05, -pointer.y * 0.03, 0).applyQuaternion(eye.q));
+    eye.p.add(side.set(pointer.x, -pointer.y * 0.6, 0).multiplyScalar(0.016 * mix(REACH[from], REACH[to], t)).applyQuaternion(eye.q));
     aim(eye);
     const fa = frame(from);
     const fb = frame(to);
@@ -288,8 +296,6 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
       const t = isCalm ? Math.round(progress) : progress;
       // Change pictures in the middle of a flight, when nothing stands still long enough to compare.
       const blend = clamp((t - 0.25) / 0.5, 0, 1);
-      // At rest the picture is right as it is. In flight its outlines would hang in the air.
-      const outline = mix(1, 0.00005, clamp(Math.min(t, 1 - t) * 25, 0, 1));
       const a = plates[from];
       const b = plates[to];
       const isBack = view.decision === "approved" && to === "wide";
@@ -298,12 +304,12 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
       const shopLooks = [roomLook, stampLook, displayLook, ...tags.map((tag) => tag.look)];
       for (const look of shopLooks) {
         if (isMixing) look.use(plates.wide, plates.wide_after, restocked);
-        else look.use(a, b, blend, outline);
+        else look.use(a, b, blend);
       }
       // Nobody is flying while the stamp is up, so the second picture is free to show its empty pad.
       const { across, height: up, hasMark } = stampAt(view);
       const over = isCalm ? 0 : across;
-      if (from === "order" && t === 0) roomLook.use(plates.order, plates.order_bare, clamp((over + up * 8) * 6, 0, 0.99));
+      if (from === "order" && t === 0) roomLook.use(plates.order, plates.order_bare, clamp((over + up * 8) * 6, 0, 1));
 
       for (const item of items) {
         const { isThere, lift } = itemAt(item.row, item.spot, view);
@@ -311,7 +317,7 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
         item.mesh.position.y = item.restingY + (isCalm ? 0 : lift);
         if (!item.isStocked) continue;
         if (isMixing) item.look.use(plates.wide, plates.wide_after, restocked);
-        else item.look.use(a, b, blend, outline);
+        else item.look.use(a, b, blend);
       }
 
       for (let row = 0; row < ROWS; row += 1) {
