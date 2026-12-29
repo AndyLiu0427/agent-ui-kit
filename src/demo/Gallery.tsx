@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { ApprovalCard, StreamingMessage, ToolCallCard } from "../components";
 import type { ReplayScript, ReplayStep } from "../events";
 import { coffeeRestock } from "../replays/coffee-restock";
 import type { ApprovalRequest, ApprovalStatus, FailedAttempt, MessageItem, MessageStatus, ToolStatus } from "../run-state";
 import { useReplay } from "../use-replay";
+import { CodeIcon } from "./icons";
 
 // ---------- shared pieces ----------
 
@@ -25,46 +26,72 @@ function CopyButton({ text }: { text: string }) {
   };
   return (
     <button type="button" className="aui-button copy" onClick={copy} aria-live="polite">
-      {state === "copied" ? "Copied" : state === "failed" ? "Select it to copy" : "Copy code"}
+      {state === "copied" ? "Copied" : state === "failed" ? "Select it" : "Copy"}
     </button>
   );
 }
 
 interface SpecimenProps<S extends string> {
   name: string;
-  about: string;
   states: Record<S, string>;
   current: S;
   onSelect: (state: S) => void;
+  /** Called the first time the card is on the screen. */
+  onSeen?: () => void;
   code: string;
   children: ReactNode;
 }
 
-function Specimen<S extends string>({ name, about, states, current, onSelect, code, children }: SpecimenProps<S>) {
+function Specimen<S extends string>({ name, states, current, onSelect, onSeen, code, children }: SpecimenProps<S>) {
+  const [showsCode, setShowsCode] = useState(false);
+  const card = useRef<HTMLElement>(null);
+
+  const seen = useEffectEvent(() => onSeen?.());
+  useEffect(() => {
+    if (!card.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      seen();
+    }, { threshold: 0.5 });
+    observer.observe(card.current);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <section className="specimen" aria-label={name}>
+    <article className="specimen" ref={card} aria-label={name}>
       <header>
-        <h3>{name}</h3>
-        <p>{about}</p>
+        <h2>{name}</h2>
+        <button type="button" className="icon-button" aria-pressed={showsCode} aria-label={`${name} code`} title="Code" onClick={() => setShowsCode(!showsCode)}>
+          <CodeIcon />
+        </button>
       </header>
+      {showsCode ? (
+        <div className="specimen-code">
+          <pre tabIndex={0}><code>{code}</code></pre>
+          <CopyButton text={code} />
+        </div>
+      ) : (
+        <div className="specimen-stage">{children}</div>
+      )}
       <div className="specimen-states" role="group" aria-label={`${name} states`}>
         {(Object.keys(states) as S[]).map((key) => (
-          <button key={key} type="button" aria-pressed={key === current} onClick={() => onSelect(key)}>{states[key]}</button>
+          <button
+            key={key} type="button" aria-pressed={key === current}
+            onClick={() => { setShowsCode(false); onSelect(key); }}
+          >
+            {states[key]}
+          </button>
         ))}
       </div>
-      <div className="specimen-stage">{children}</div>
-      <div className="specimen-code">
-        <pre tabIndex={0} aria-label={`${name} code`}><code>{code}</code></pre>
-        <CopyButton text={code} />
-      </div>
-    </section>
+    </article>
   );
 }
 
 // ---------- StreamingMessage ----------
 
 const reply =
-  "Three items are short for the week. Whole milk is the urgent one: 6 bottles left and about 40 needed, so I put it first on the order.";
+  "Whole milk runs out first, so I put it at the top. Oat milk lasts until Thursday. The beans arrive with the same van.";
 
 const streamOnly: ReplayScript = {
   id: "message-only",
@@ -83,7 +110,7 @@ const streamOnly: ReplayScript = {
 };
 
 function MessageSpecimen() {
-  const [state, setState] = useState<MessageStatus>("done");
+  const [state, setState] = useState<MessageStatus>("thinking");
   const { run, play, stop } = useReplay(streamOnly);
   const live = run.items.find((item): item is MessageItem => item.kind === "message");
 
@@ -92,15 +119,15 @@ function MessageSpecimen() {
     if (next === "streaming") play();
   };
   const restart = () => select("streaming");
-  const cut = reply.slice(0, 74);
+  const cut = reply.slice(0, 62);
 
   return (
     <Specimen
       name="StreamingMessage"
-      about="Text appears as it arrives, and the lines above it stay where they are."
-      states={{ thinking: "Thinking", streaming: "Streaming", stopped: "Stopped", done: "Done", interrupted: "Interrupted" }}
+      states={{ thinking: "Thinking", streaming: "Streaming", stopped: "Stopped", done: "Done", interrupted: "Cut off" }}
       current={state}
       onSelect={select}
+      onSeen={restart}
       code={`<StreamingMessage
   text={message.text}
   status={message.status}
@@ -136,7 +163,7 @@ const forecast = [
 ];
 
 function ToolSpecimen() {
-  const [state, setState] = useState<ToolStatus>("succeeded");
+  const [state, setState] = useState<ToolStatus>("failed");
   const [isRetry, setIsRetry] = useState(false);
 
   const select = (next: ToolStatus) => {
@@ -154,7 +181,6 @@ function ToolSpecimen() {
   return (
     <Specimen
       name="ToolCallCard"
-      about="Which tool ran, what it was sent, how long it took and what came back. Failed tries stay on the card."
       states={{ queued: "Queued", running: "Running", succeeded: "Done", failed: "Failed", cancelled: "Cancelled" }}
       current={state}
       onSelect={select}
@@ -206,7 +232,6 @@ function ApprovalSpecimen() {
   return (
     <Specimen
       name="ApprovalCard"
-      about="Holds a step that can't be undone until a person has seen what it does, who it reaches and what it costs."
       states={{ pending: "Waiting", approved: "Approved", rejected: "Rejected", expired: "Expired", cancelled: "Cancelled" }}
       current={state}
       onSelect={select}
@@ -215,7 +240,8 @@ function ApprovalSpecimen() {
   status={approval.status}
   reason={approval.reason}
   expiresAt={expiresAt}
-  approveLabel="Send order"
+  approveLabel="Hold to send"
+  confirm="hold"
   onApprove={() => decide("approved")}
   onReject={(why) => decide("rejected", why)}
 />`}
@@ -224,7 +250,8 @@ function ApprovalSpecimen() {
         request={request}
         status={state}
         reason={reason}
-        approveLabel="Send order"
+        approveLabel="Hold to send"
+        confirm="hold"
         onApprove={() => setState("approved")}
         onReject={(why) => {
           setReason(why);
@@ -237,10 +264,10 @@ function ApprovalSpecimen() {
 
 export function Gallery() {
   return (
-    <div className="gallery">
+    <section className="gallery" aria-label="Components">
       <MessageSpecimen />
       <ToolSpecimen />
       <ApprovalSpecimen />
-    </div>
+    </section>
   );
 }

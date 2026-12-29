@@ -4,16 +4,18 @@
  * tokens and no theme class to keep in sync.
  */
 :root {
-  --aui-surface: light-dark(#ffffff, #13233a);
-  --aui-well: light-dark(#eef5fc, #0c1a2c);
-  --aui-ink: light-dark(#0d1b2e, #edf4fc);
-  --aui-muted: light-dark(#4a5a70, #a9bad0);
-  --aui-line: light-dark(#cddceb, #2c4160);
-  --aui-accent: light-dark(#1b43d8, #9db8ff);
-  --aui-on-accent: light-dark(#ffffff, #0b1833);
+  --aui-surface: light-dark(#ffffff, #14211c);
+  --aui-well: light-dark(#eff3f1, #0c1713);
+  --aui-ink: light-dark(#10201a, #ecf5f0);
+  --aui-muted: light-dark(#4d5e57, #a5b8af);
+  --aui-line: light-dark(#d5deda, #2b3d36);
+  --aui-accent: light-dark(#0f6a50, #86dcb9);
+  --aui-on-accent: light-dark(#ffffff, #08201a);
+  /* Fills the button while it is held. The label stays readable on both colors. */
+  --aui-hold: light-dark(#0a2f24, #d6f7e8);
   --aui-ok: light-dark(#126b3e, #7fd9a6);
   --aui-bad: light-dark(#b0261c, #ffa89f);
-  --aui-radius: 12px;
+  --aui-radius: 14px;
   --aui-mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
   --aui-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
@@ -62,6 +64,10 @@
   outline: 2px solid var(--aui-accent);
   outline-offset: 2px;
 }
+
+.aui-hold { position: relative; flex: 1; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.aui-hold-fill { position: absolute; inset: 0; background: var(--aui-hold); transform: scaleX(var(--aui-hold-progress, 0)); transform-origin: 0 50%; }
+.aui-hold-label { position: relative; }
 
 /* ---------- StreamingMessage ---------- */
 
@@ -160,10 +166,11 @@
 .aui-approval dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
 .aui-approval dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 4px 0; }
 .aui-approval-facts dt { color: var(--aui-muted); }
-.aui-approval .aui-approval-amount { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.aui-approval .aui-approval-amount { font-variant-numeric: normal; font-size: 22px; font-weight: 700; line-height: 1.2; }
 .aui-approval .aui-approval-changes { margin-top: 10px; padding: 8px 14px; border-radius: 8px; background: var(--aui-well); }
 .aui-approval-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .aui-approval-terms { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 12px 0 0; color: var(--aui-muted); font-size: 14px; }
+.aui-approval-terms span { display: inline-flex; align-items: center; gap: 5px; }
 .aui-approval-form { margin-top: 16px; animation: aui-fade 180ms ease-out; }
 .aui-approval-form label { display: block; margin-bottom: 6px; font-weight: 600; }
 .aui-approval-form textarea {

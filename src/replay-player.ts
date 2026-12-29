@@ -13,6 +13,8 @@ export type Decision = "approved" | "rejected";
 
 export interface ReplayPlayer {
   play: () => void;
+  /** Emits everything up to the approval at once. Used when the demo page has already shown it. */
+  skipToApproval: () => void;
   stop: () => void;
   /** Ignored unless the run is waiting, so a double click cannot decide twice. */
   decide: (decision: Decision, reason?: string) => void;
@@ -85,17 +87,30 @@ export function createReplayPlayer(script: ReplayScript, { onEvent, onPhase }: H
     ]);
   };
 
+  const reset = () => {
+    clearTimeout(timer);
+    runCounter += 1;
+    runId = `${script.id}-${runCounter}`;
+    seq = 0;
+    queue = [];
+    openMessageId = null;
+    openApprovalId = null;
+  };
+
   return {
     play() {
-      clearTimeout(timer);
-      runCounter += 1;
-      runId = `${script.id}-${runCounter}`;
-      seq = 0;
-      openMessageId = null;
-      openApprovalId = null;
+      reset();
       queue = [...script.steps];
       setPhase("playing");
       next();
+    },
+
+    skipToApproval() {
+      reset();
+      for (const { event } of script.steps) {
+        emit(event);
+        if (event.type === "approval_request") return hold(event.approvalId, event.expiresInMs);
+      }
     },
 
     stop() {

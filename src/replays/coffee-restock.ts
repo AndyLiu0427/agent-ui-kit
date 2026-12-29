@@ -7,7 +7,7 @@ import type { ReplayScript, ReplayStep } from "../events";
  */
 
 /** Splits a sentence into small chunks so the replay streams like a model would. */
-function streamText(messageId: string, text: string, chunkSize = 6, delayMs = 35): ReplayStep[] {
+function streamText(messageId: string, text: string, chunkSize = 3, delayMs = 40): ReplayStep[] {
   const steps: ReplayStep[] = [];
   for (let i = 0; i < text.length; i += chunkSize) {
     steps.push({ delayMs, event: { type: "text_delta", messageId, text: text.slice(i, i + chunkSize) } });
@@ -15,11 +15,9 @@ function streamText(messageId: string, text: string, chunkSize = 6, delayMs = 35
   return steps;
 }
 
-const intro =
-  "I'll check this week's stock against the sales forecast, then draft a purchase order for anything below its safety level.";
+const intro = "I'll count the shelves, check the week ahead, then draft an order.";
 
-const findings =
-  "Three items are short for the week: whole milk (6 left, about 40 needed), oat milk (10 left, 22 needed) and house blend beans (2.5 kg left, 7 kg needed). Paper cups are fine. I've drafted one order with all three items. It needs your approval before I send it.";
+const findings = "Three things won't last the week. The order is ready, I just need your OK.";
 
 export const coffeeRestock: ReplayScript = {
   id: "coffee-restock",
@@ -118,8 +116,8 @@ export const coffeeRestock: ReplayScript = {
         type: "approval_request",
         approvalId: "a1",
         toolName: "send_purchase_order",
-        summary: "Send purchase order PO-DEMO-001 to Riverside Supply",
-        target: "Riverside Supply (fictional supplier)",
+        summary: "Send this order?",
+        target: "Riverside Supply",
         amount: { value: 9000, currency: "TWD" },
         reversible: false,
         diff: [
@@ -145,14 +143,14 @@ export const coffeeRestock: ReplayScript = {
         event: { type: "tool_call_end", callId: "t4", durationMs: 760, result: { ok: true, output: { status: "sent" } } },
       },
       { delayMs: 200, event: { type: "message_start", messageId: "m3" } },
-      ...streamText("m3", "Sent. Riverside Supply has the order for Wednesday morning."),
+      ...streamText("m3", "Sent. It arrives on Wednesday morning."),
       { delayMs: 100, event: { type: "message_end", messageId: "m3", reason: "end_turn" } },
       { delayMs: 100, event: { type: "run_end", status: "completed" } },
     ],
     rejected: [
       { delayMs: 0, event: { type: "approval_resolved", approvalId: "a1", decision: "rejected" } },
       { delayMs: 200, event: { type: "message_start", messageId: "m3" } },
-      ...streamText("m3", "OK, nothing was sent. The draft stays saved if you want to change it."),
+      ...streamText("m3", "Nothing was sent. The draft is saved."),
       { delayMs: 100, event: { type: "message_end", messageId: "m3", reason: "end_turn" } },
       { delayMs: 100, event: { type: "run_end", status: "stopped" } },
     ],

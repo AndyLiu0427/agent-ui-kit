@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent,
 import type { DiffEntry } from "../events";
 import { formatCountdown, formatMoney, formatQuantity } from "../format";
 import type { ApprovalRequest, ApprovalStatus } from "../run-state";
+import { HoldButton } from "./HoldButton";
 import { CheckIcon, ClockIcon, CrossIcon, MinusIcon } from "./icons";
 
 export interface ApprovalCardProps {
@@ -13,6 +14,10 @@ export interface ApprovalCardProps {
   expiresAt?: number;
   /** Say what will happen: "Send order" beats "OK". */
   approveLabel?: string;
+  /** "hold" asks for a press of about a second. For steps that can't be undone. */
+  confirm?: "click" | "hold";
+  /** 0 to 1 while the button is held, to drive something else with it. */
+  onHold?: (progress: number) => void;
   onApprove?: () => void;
   onReject?: (reason?: string) => void;
   /** Replaces the plain list of changes. DiffView goes here. */
@@ -51,12 +56,13 @@ function Change({ entry }: { entry: DiffEntry }) {
  * elsewhere could press Enter and approve an order by accident.
  */
 export function ApprovalCard({
-  request, status, reason, expiresAt, approveLabel = "Approve", onApprove, onReject, children,
+  request, status, reason, expiresAt, approveLabel = "Approve", confirm = "click", onHold, onApprove, onReject, children,
 }: ApprovalCardProps) {
   const [isRejecting, setIsRejecting] = useState(false);
   const [note, setNote] = useState("");
   const titleId = useId();
   const noteId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const outcomeRef = useRef<HTMLParagraphElement>(null);
   const rejectRef = useRef<HTMLButtonElement>(null);
   const decidedHere = useRef(false);
@@ -73,6 +79,15 @@ export function ApprovalCard({
       outcomeRef.current?.focus({ preventScroll: true });
     }
   }, [isPending]);
+
+  // The form is taller than the buttons it replaces. Keep its own buttons in sight.
+  useEffect(() => { if (isRejecting) formRef.current?.scrollIntoView({ block: "nearest" }); }, [isRejecting]);
+
+  // Decided. If the card is ever asked again, it starts fresh.
+  if (!isPending && isRejecting) {
+    setIsRejecting(false);
+    setNote("");
+  }
 
   const approve = () => {
     decidedHere.current = true;
@@ -117,23 +132,25 @@ export function ApprovalCard({
           {status === "rejected" && reason && <blockquote>{reason}</blockquote>}
         </div>
       ) : isRejecting ? (
-        <form className="aui-approval-form" onSubmit={reject} onKeyDown={onNoteKeyDown}>
-          <label htmlFor={noteId}>What should change? You can leave this empty.</label>
+        <form className="aui-approval-form" ref={formRef} onSubmit={reject} onKeyDown={onNoteKeyDown}>
+          <label htmlFor={noteId}>What should change?</label>
           <textarea id={noteId} rows={2} value={note} autoFocus onChange={(e) => setNote(e.target.value)} />
           <div className="aui-approval-actions">
-            <button type="submit" className="aui-button" data-variant="danger" disabled={isLocked}>Reject request</button>
+            <button type="submit" className="aui-button" data-variant="danger" disabled={isLocked}>Reject</button>
             <button type="button" className="aui-button" onClick={closeNote}>Back</button>
           </div>
         </form>
       ) : (
         <>
           <div className="aui-approval-actions">
-            <button type="button" className="aui-button" data-variant="primary" onClick={approve} disabled={isLocked}>{approveLabel}</button>
+            {confirm === "hold"
+              ? <HoldButton label={approveLabel} disabled={isLocked} onProgress={onHold} onDone={approve} />
+              : <button type="button" className="aui-button" data-variant="primary" onClick={approve} disabled={isLocked}>{approveLabel}</button>}
             <button type="button" className="aui-button" ref={rejectRef} onClick={() => setIsRejecting(true)} disabled={isLocked}>Reject</button>
           </div>
           <p className="aui-approval-terms">
-            {!request.reversible && <span>This can't be undone once approved.</span>}
-            {timeLeft !== undefined && <span>Expires in <span className="aui-numbers" role="timer">{formatCountdown(timeLeft)}</span></span>}
+            {!request.reversible && <span>Can't be undone</span>}
+            {timeLeft !== undefined && <span><ClockIcon /><span className="aui-sr-only">Expires in </span><span className="aui-numbers" role="timer">{formatCountdown(timeLeft)}</span></span>}
           </p>
         </>
       )}

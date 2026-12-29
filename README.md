@@ -14,14 +14,14 @@ Work in progress. Three of five components are on the demo page.
 
 ## How it works
 
-Every component reads one event format, `AgentEvent` ([src/events.ts](src/events.ts)). A recorded replay and a live model run produce the same events, so the components never know which one they are showing.
+Every component reads one event format, `AgentEvent` ([src/events.ts](src/events.ts)). Today a recorded replay produces the events. A live model run will produce the same ones, so the components never need to know which one they are showing.
 
 The demo replay ([src/replays/coffee-restock.ts](src/replays/coffee-restock.ts)) is a restock agent for a fictional coffee shop. All names, numbers and prices are made up.
 
 ```
 AgentEvent  ->  reduceRun  ->  RunState  ->  components
-(replay or      (pure, in       (what the     (only draw
- live model)     run-state.ts)   screen shows)  what they get)
+(a replay,      (pure, in       (what the     (only draw
+ later live)     run-state.ts)   screen shows)  what they get)
 ```
 
 ## Choices worth explaining
@@ -32,6 +32,13 @@ AgentEvent  ->  reduceRun  ->  RunState  ->  components
 - **The approval card never takes focus when it appears.** Someone typing could press Enter and approve an order by accident. After a decision, focus moves to the result so keyboard users keep their place.
 - **The run is read out by one live region.** Reading every text chunk aloud would be unusable, so `RunAnnouncer` reads each message once, when it is complete.
 - **Only the event source can expire a request.** The card shows the countdown and locks its buttons, but it does not decide.
+- **A step that can't be undone asks for a press of about a second.** `confirm="hold"` on `ApprovalCard`. A short press does nothing, letting go takes it back in 200 ms, and it works with a finger, a mouse, Space and Enter. Holding is hard with a screen reader, so there a plain click is enough.
+- **The run is a video you can drag.** The demo asks "what is the run after this many seconds?" and draws that, so it can be paused, dragged and jumped through. After a decision the bar is locked, because a sent order must not be undone by dragging.
+- **The run and the shop read one list of moments.** `CUES` says when each thing happens. A test walks the whole run and checks that the screen in the shop and the tool card always agree.
+- **The shop is rendered once and projected onto live 3D.** Blender renders a few finished pictures. In the browser each point of the model asks where it was in those pictures and takes its color from there, so nothing computes light. A depth map per picture tells which points were hidden ([projection.ts](src/demo/shop/projection.ts)).
+- **Nothing is drawn when nothing moves,** and no pixel is drawn that the pictures don't have. If frames still get slow, the scene tries fewer pixels, and goes back to the sharp picture if that did not help.
+- **The page scrolls by itself.** Nothing listens to the scroll, so it stays as smooth as the browser can make it. The shop is built in small pieces, so the page never stops for it, and it is not drawn while it is out of sight.
+- **The shop is optional.** The agent writes before the 3D library has loaded. A still picture lies exactly where the scene draws its first frame. Without WebGL it stays, and everything works the same.
 - **Styles are plain CSS with `--aui-*` variables.** People who use the kit do not have to use Tailwind, and the variables can be mapped to a Tailwind theme.
 
 ## Run locally

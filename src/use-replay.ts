@@ -27,11 +27,12 @@ export function useReplay(script: ReplayScript) {
   }, [script]);
 
   const play = useCallback(() => player.current?.play(), []);
+  const skipToApproval = useCallback(() => player.current?.skipToApproval(), []);
   const stop = useCallback(() => player.current?.stop(), []);
   const decide = useCallback(
     (decision: Decision, reason?: string) => player.current?.decide(decision, reason),
     [],
   );
 
-  return { run, phase, expiresAt, play, stop, decide };
+  return { run, phase, expiresAt, play, skipToApproval, stop, decide };
 }
