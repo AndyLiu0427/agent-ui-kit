@@ -5,6 +5,7 @@ import { coffeeRestock } from "../replays/coffee-restock";
 import type { ApprovalRequest, ApprovalStatus, FailedAttempt, MessageItem, MessageStatus, ToolStatus } from "../run-state";
 import { useReplay } from "../use-replay";
 import { CodeIcon } from "./icons";
+import { BrewLoader } from "./shop/BrewLoader";
 
 // ---------- shared pieces ----------
 
@@ -109,6 +110,8 @@ const streamOnly: ReplayScript = {
   afterApproval: { approved: [], rejected: [] },
 };
 
+const brewing = <><span className="aui-sr-only">Thinking</span><BrewLoader /></>;
+
 function MessageSpecimen() {
   const [state, setState] = useState<MessageStatus>("thinking");
   const { run, play, stop } = useReplay(streamOnly);
@@ -131,16 +134,18 @@ function MessageSpecimen() {
       code={`<StreamingMessage
   text={message.text}
   status={message.status}
+  waiting={<BrewLoader />}
   onStop={stop}
   onRetry={retry}
 />`}
     >
       {state === "streaming" ? (
-        <StreamingMessage text={live?.text ?? ""} status={live?.status ?? "thinking"} onStop={stop} onRetry={restart} />
+        <StreamingMessage text={live?.text ?? ""} status={live?.status ?? "thinking"} waiting={brewing} onStop={stop} onRetry={restart} />
       ) : (
         <StreamingMessage
           text={state === "thinking" ? "" : state === "done" ? reply : cut}
           status={state}
+          waiting={brewing}
           onStop={() => setState("stopped")}
           onRetry={restart}
         />

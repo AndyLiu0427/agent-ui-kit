@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { firstView, flightAt, itemAt, paperAt, PLACES, ROWS, stampAt, STOCKED, tagAt, type ShopView } from "./story";
-import { LENGTH } from "./timeline";
+import { firstView, flightAt, itemAt, paperAt, PLACES, ROWS, screenAt, stampAt, STOCKED, tagAt, type ShopView } from "./story";
+import { CUES, LENGTH } from "./timeline";
 
 const atEnd: ShopView = { ...firstView, time: LENGTH };
 const later = (decision: ShopView["decision"]): ShopView => ({ ...atEnd, decision, after: 30 });
@@ -21,6 +21,15 @@ describe("shop story", () => {
       else if (now.from === last.from) expect(Math.abs(now.progress - last.progress)).toBeLessThan(0.05);
       last = now;
     }
+  });
+
+  it("fills the glass while the forecast loads, and empties it when that fails", () => {
+    const amount = (time: number) => screenAt({ ...firstView, time }).amount;
+    expect(amount(CUES.forecast)).toBe(0);
+    expect(amount(CUES.failed - 0.01)).toBeGreaterThan(0.5);
+    expect(amount(CUES.failed)).toBeCloseTo(amount(CUES.failed - 0.001), 2);
+    expect(amount(CUES.retry - 0.01)).toBe(0);
+    expect(amount(CUES.forecastReady - 0.01)).toBe(1);
   });
 
   it("only fills the shelves after a yes", () => {

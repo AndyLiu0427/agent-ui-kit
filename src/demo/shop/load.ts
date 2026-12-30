@@ -1,5 +1,6 @@
 /** Fetches everything the scene needs. */
 import { BufferAttribute, BufferGeometry, ImageBitmapLoader, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Texture } from "three";
+import { loadBrew } from "./brew";
 import type { Pose } from "./story";
 
 type Vec3 = [number, number, number];
@@ -26,11 +27,14 @@ export interface ShopAssets {
   pictures: Record<Picture, Texture>;
   room: Texture;
   stock: Texture;
+  /** The glass that fills with coffee, for the screen while it loads. */
+  brew: CanvasImageSource;
 }
 
 /**
  * The model is packed small: every number is 16 bits, positions as a fraction
  * of the size of their mesh. A tenth of a millimetre is close enough here.
+ * The file is also zipped, which halves it.
  */
 export function unpack(buffer: ArrayBuffer): Pick<ShopAssets, "data" | "shapes"> {
   const header = new Uint32Array(buffer, 0, 1)[0];
@@ -69,7 +73,8 @@ export function asPicture(texture: Texture, isBaked = false): Texture {
   return texture;
 }
 
-export async function loadShop(base: string): Promise<ShopAssets> {
+/** `onProgress` hears how much is here, 0 to 1. */
+export async function loadShop(base: string, onProgress: (part: number) => void): Promise<ShopAssets> {
   // Image bitmaps are unpacked away from the main thread, so the page stays free while they load.
   const images = new ImageBitmapLoader();
   const upsideDown = new ImageBitmapLoader();
@@ -77,12 +82,22 @@ export async function loadShop(base: string): Promise<ShopAssets> {
   const picture = async (name: string) => asPicture(new Texture(await upsideDown.loadAsync(`${base}${name}.webp`)));
   const baked = async (name: string) => asPicture(new Texture(await images.loadAsync(`${base}${name}.webp`)), true);
   const model = fetch(`${base}shop.bin`).then((response) => {
-    if (!response.ok) throw new Error(`shop.bin: ${response.status}`);
-    return response.arrayBuffer();
+    if (!response.ok || !response.body) throw new Error(`shop.bin: ${response.status}`);
+    return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   });
-  const [buffer, room, stock, ...pictures] = await Promise.all([model, baked("room"), baked("stock"), ...PICTURES.map(picture)]);
+  const wanted = PICTURES.length + 4;
+  let here = 0;
+  const count = <T>(file: Promise<T>) => file.then((result) => {
+    here += 1;
+    onProgress(here / wanted);
+    return result;
+  });
+  const [brew, buffer, room, stock, pictures] = await Promise.all([
+    count(loadBrew()), count(model), count(baked("room")), count(baked("stock")), Promise.all(PICTURES.map((name) => count(picture(name)))),
+  ]);
   return {
     ...unpack(buffer),
+    brew,
     room,
     stock,
     pictures: Object.fromEntries(PICTURES.map((name, i) => [name, pictures[i]])) as Record<Picture, Texture>,

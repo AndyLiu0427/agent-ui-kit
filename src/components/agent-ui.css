@@ -82,18 +82,20 @@
   /* balance and pretty would re-break earlier lines as text arrives */
   text-wrap: wrap;
 }
-.aui-message[data-status="streaming"] .aui-word { animation: aui-fade 180ms ease-out; }
-.aui-caret {
-  position: relative;
-}
-.aui-caret::after {
+/* Already laid out, not typed yet. Nothing moves when it appears. */
+.aui-untyped { visibility: hidden; }
+.aui-tip { position: relative; }
+.aui-tip::after {
   content: "";
   position: absolute;
-  inset-inline-start: 1px;
-  bottom: 0.05em;
-  width: 2px;
-  height: 1em;
+  left: calc(100% + 0.06em);
+  top: 50%;
+  width: max(2px, 0.09em);
+  height: 1.05em;
+  border-radius: 1px;
   background: var(--aui-accent);
+  transform: translateY(-50%);
+  animation: aui-blink 1s 500ms step-end infinite;
 }
 .aui-thinking { color: var(--aui-muted); animation: aui-breathe 1.4s ease-in-out infinite; }
 .aui-message-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
@@ -199,13 +201,14 @@
 @keyframes aui-turn { to { transform: rotate(360deg); } }
 @keyframes aui-fade { from { opacity: 0; } }
 @keyframes aui-pop { from { opacity: 0; transform: scale(0.8); } }
+@keyframes aui-blink { 50% { opacity: 0; } }
 @keyframes aui-breathe { 50% { opacity: 0.55; } }
 
 /* Fades stay, movement goes. The spinner slows down instead of stopping, so "running" still reads as running. */
 @media (prefers-reduced-motion: reduce) {
   .aui-spin { animation-duration: 3s; }
   .aui-tool-icon { animation-name: aui-fade; }
-  .aui-thinking { animation: none; }
+  .aui-thinking, .aui-tip::after { animation: none; }
   .aui-button, .aui-tool-chevron { transition: none; }
   .aui-button:active:not(:disabled) { transform: none; }
 }

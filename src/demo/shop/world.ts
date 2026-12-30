@@ -29,7 +29,9 @@ export interface ShopWorld {
 /** The pictures were taken a little wider than needed, so there is room to move the head. */
 const SPARE = 1.12;
 /** A low, wide window cuts the picture. This much above its middle must stay: the sign, and the top shelf. */
-const KEEP: Partial<Record<Pose, number>> = { wide: 0.385, shelf: 0.39 };
+const KEEP: Partial<Record<Pose, number>> = { wide: 0.4, shelf: 0.39 };
+/** Kept free at the edges of a picture, so moving the head never shows where it ends. */
+const MARGIN = 0.026;
 const DEPTH_SIZE = 1536;
 /** How far the paper is pulled back into the printer before it comes out, and where the slot is. */
 const SLOT_Z = 1.523;
@@ -55,7 +57,7 @@ const clamp = (value: number, low: number, high: number) => Math.min(Math.max(va
 const breathe = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
 
 /** The page's font has to be there first: the words in the shop are painted once. */
-export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAssets, newCanvas: MakeCanvas = makeCanvas): Promise<ShopWorld> {
+export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAssets, onProgress: (part: number) => void = () => {}, newCanvas: MakeCanvas = makeCanvas): Promise<ShopWorld> {
   const { data, shapes, pictures } = assets;
   const scene = new Scene();
   scene.matrixWorldAutoUpdate = true;
@@ -90,11 +92,13 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
     projection.material.uniforms.restMatrix.value.copy(mesh.matrixWorld);
   };
 
-  const roomLook = project({ baked: assets.room });
+  const roomLook = project({ kind: "room", baked: assets.room });
   const room = place("room", roomLook);
   rest(room, roomLook);
   /** Everything that stands in the room and never moves. */
-  const props = place("props", roomLook);
+  const propsLook = project({ baked: assets.room });
+  const props = place("props", propsLook);
+  rest(props, propsLook);
 
   const items = [...shapes.keys()].filter((name) => name.startsWith("item_")).map((name) => {
     const look = project({ baked: assets.stock });
@@ -154,7 +158,7 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
   const shade = painted(128, 128);
   const shadeMaterial = keep(new MeshBasicMaterial({ map: shade.texture, transparent: true, depthWrite: false, toneMapped: false }));
   const shadow = new Mesh(keep(new PlaneGeometry(0.15, 0.1)), shadeMaterial);
-  shadow.rotation.x = -Math.PI / 2;
+  shadow.rotation.set(-Math.PI / 2, 0, 0.54);
   shadow.renderOrder = 1;
   scene.add(shadow);
 
@@ -219,12 +223,13 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
     for (const thing of loose) thing.visible = true;
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   };
-  for (const name of PICTURES) {
+  for (const [i, name] of PICTURES.entries()) {
     measure(name);
+    onProgress((i + 1) / PICTURES.length);
     await breathe();
   }
   paperLook.use(plates.order_paper, plates.order_paper, 0);
-  for (const look of [roomLook, stampLook, displayLook, paperLook, ...tags.map((tag) => tag.look), ...items.map((item) => item.look)]) look.fallBackTo(plates.wide);
+  for (const look of [roomLook, propsLook, stampLook, displayLook, paperLook, ...tags.map((tag) => tag.look), ...items.map((item) => item.look)]) look.fallBackTo(plates.shelf, plates.wide);
   for (const item of items) if (!item.isStocked) item.look.use(plates.wide_after, plates.wide_after, 0);
 
   tags.forEach(({ faces }, row) => states.forEach((state) => paintTag(faces[state].canvas, row, state)));
@@ -233,7 +238,7 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
   paintPaper(pages.REJECTED.canvas, "REJECTED");
   paintShade(shade.canvas);
   paintEdgeShade(paperShade.canvas);
-  paintScreen(display.canvas, "idle", 0);
+  paintScreen(display.canvas, { state: "idle", amount: 0 }, assets.brew);
   let paintedScreen = "";
   // Send everything to the graphics card now, not when it first appears.
   for (const texture of [...paintings, ...Object.values(pictures), assets.room, assets.stock]) {
@@ -255,9 +260,9 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
     const scale = Math.min((pose.y[1] - pose.y[0]) / SPARE / height, (pose.x[1] - pose.x[0]) / SPARE / width);
     const w = scale * width;
     const h = scale * height;
-    const left = clamp((-(width - covered.right) / 2) * scale, pose.x[0] + 0.01, pose.x[1] - 0.01 - w);
+    const left = clamp((-(width - covered.right) / 2) * scale, pose.x[0] + MARGIN, pose.x[1] - MARGIN - w);
     const middle = ((height - covered.bottom) / 2) * scale;
-    const top = clamp(Math.max(middle, keep * (pose.y[1] - pose.y[0])), pose.y[0] + 0.01 + h, pose.y[1] - 0.01);
+    const top = clamp(Math.max(middle, keep * (pose.y[1] - pose.y[0])), pose.y[0] + MARGIN + h, pose.y[1] - MARGIN);
     return { left, w, top, h };
   };
 
@@ -301,7 +306,7 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
       const isBack = view.decision === "approved" && to === "wide";
       const restocked = restockedAt(view);
       const isMixing = isBack && restocked > 0 && blend === 1;
-      const shopLooks = [roomLook, stampLook, displayLook, ...tags.map((tag) => tag.look)];
+      const shopLooks = [roomLook, propsLook, stampLook, displayLook, ...tags.map((tag) => tag.look)];
       for (const look of shopLooks) {
         if (isMixing) look.use(plates.wide, plates.wide_after, restocked);
         else look.use(a, b, blend);
@@ -309,7 +314,10 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
       // Nobody is flying while the stamp is up, so the second picture is free to show its empty pad.
       const { across, height: up, hasMark } = stampAt(view);
       const over = isCalm ? 0 : across;
-      if (from === "order" && t === 0) roomLook.use(plates.order, plates.order_bare, clamp((over + up * 8) * 6, 0, 1));
+      if (from === "order" && t === 0) {
+        // The ink pad is one of the props, the counter it stands on is the room.
+        for (const look of [roomLook, propsLook]) look.use(plates.order, plates.order_bare, clamp((over + up * 8) * 6, 0, 1));
+      }
 
       for (const item of items) {
         const { isThere, lift } = itemAt(item.row, item.spot, view);
@@ -325,11 +333,11 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
         look.material.uniforms.print.value = faces[tagAt(row, view)].texture;
       }
 
-      const { state, bars } = screenAt(view);
-      const key = `${state}${Math.round(bars * 60)}`;
+      const screen = screenAt(view);
+      const key = `${screen.state}${Math.round(screen.amount * 100)}`;
       if (key !== paintedScreen) {
         paintedScreen = key;
-        paintScreen(display.canvas, state, bars);
+        paintScreen(display.canvas, screen, assets.brew);
         display.texture.needsUpdate = true;
       }
 
@@ -348,8 +356,9 @@ export async function createShopWorld(renderer: WebGLRenderer, assets: ShopAsset
         mix(pad.z, paperZ + MARK.z, over),
       );
       shadow.visible = over > 0.02;
-      shadow.position.set(stamp.position.x - up * 0.25, paper.position.y + 0.0012, stamp.position.z + up * 0.12);
-      shadow.scale.setScalar(1 + up * 5);
+      // The sun is low and on the left: the higher the stamp, the farther away its shadow.
+      shadow.position.set(stamp.position.x + 0.035 + up * 2.4, paper.position.y + 0.0012, stamp.position.z - 0.02 - up * 1.4);
+      shadow.scale.set(1.5 + up * 4, 1 + up * 4, 1);
       shadeMaterial.opacity = Math.min(1, over * 1.6) * (0.62 - up * 3.4);
 
       placeCamera(from, to, t, pointer);

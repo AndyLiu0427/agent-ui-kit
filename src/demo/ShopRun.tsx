@@ -8,7 +8,7 @@ import type { ShopWorld } from "./shop/world";
 
 /** A run of the agent, with the shop it works in. Everything is on the first screen. */
 export function ShopRun({ repo }: { repo: string }) {
-  const { stage, view, listeners, phase, isPlaying, run, expiresAt, seek, jump, togglePlay, hold, decide, replay } = useShopRun();
+  const { stage, view, listeners, phase, isPlaying, run, expiresAt, seek, jump, togglePlay, hold, decide, replay, open } = useShopRun();
   const world = useRef<ShopWorld>(null);
   const isWaiting = phase === "waiting";
 
@@ -65,7 +65,7 @@ export function ShopRun({ repo }: { repo: string }) {
         onPointerCancel={letGo}
         onContextMenu={(event) => { event.preventDefault(); letGo(); }}
       >
-        <ShopScene view={view} listeners={listeners} world={world} />
+        <ShopScene view={view} listeners={listeners} world={world} onOpen={open} />
       </div>
 
       <Dock repo={repo} view={view} listeners={listeners} phase={phase} isPlaying={isPlaying} onSeek={seek} onJump={jump} onTogglePlay={togglePlay} onReplay={replay} />

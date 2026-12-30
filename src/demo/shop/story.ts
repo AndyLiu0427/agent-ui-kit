@@ -94,14 +94,23 @@ export const restockedAt = ({ decision, after }: ShopView) =>
 
 export type ScreenState = "idle" | "loading" | "failed" | "ready" | "delivered";
 
-export function screenAt({ time, decision, after }: ShopView): { state: ScreenState; bars: number } {
-  if (time < CUES.forecast) return { state: "idle", bars: 0 };
-  if (time < CUES.failed) return { state: "loading", bars: 0 };
-  if (time < CUES.retry) return { state: "failed", bars: 0 };
-  if (time < CUES.forecastReady) return { state: "loading", bars: 0 };
+export interface Screen {
+  state: ScreenState;
+  /** Loading: how full the glass is. Failed: what is left in it. Ready: how far the bars have grown. */
+  amount: number;
+}
+
+/** How full the glass is when the first try runs out of time. */
+const GAVE_UP = 0.62;
+
+export function screenAt({ time, decision, after }: ShopView): Screen {
+  if (time < CUES.forecast) return { state: "idle", amount: 0 };
+  if (time < CUES.failed) return { state: "loading", amount: GAVE_UP * ramp(time, CUES.forecast, CUES.failed) };
+  if (time < CUES.retry) return { state: "failed", amount: GAVE_UP * (1 - easeInOut(ramp(time, CUES.failed, CUES.failed + 0.5))) };
+  if (time < CUES.forecastReady) return { state: "loading", amount: ramp(time, CUES.retry, CUES.forecastReady - 0.1) };
   // The order takes days to arrive. The screen says which day it is when the shelves fill up.
-  if (decision === "approved" && after > STEP_BACK + 0.4) return { state: "delivered", bars: 0 };
-  return { state: "ready", bars: easeOut(ramp(time, CUES.forecastReady, CUES.forecastReady + 0.9)) };
+  if (decision === "approved" && after > STEP_BACK + 0.4) return { state: "delivered", amount: 0 };
+  return { state: "ready", amount: easeOut(ramp(time, CUES.forecastReady, CUES.forecastReady + 0.9)) };
 }
 
 // ---------- order and stamp ----------

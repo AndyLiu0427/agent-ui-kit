@@ -12,6 +12,8 @@ const { stepsAt } = createTimeline(steps);
 const LONGEST_FRAME = 0.1;
 /** Seconds the shop needs to finish its part after a decision. */
 const EPILOGUE = 6;
+/** The run starts with the shop. On a slow connection the agent does not wait longer than this. */
+const LONGEST_WAIT = 8000;
 
 export type ShopPhase = "running" | "waiting" | "decided" | "done";
 
@@ -34,6 +36,8 @@ export function useShopRun() {
 
   const isAtEnd = count === steps.length;
   const playing = useRef(true);
+  const isOpen = useRef(false);
+  const open = useCallback(() => { isOpen.current = true; }, []);
   useEffect(() => { playing.current = isPlaying; }, [isPlaying]);
 
   const show = useCallback((time: number) => {
@@ -51,18 +55,20 @@ export function useShopRun() {
       const { time, decision: decided, after } = view.current;
       if (decided !== null) {
         if (after < EPILOGUE) view.current = { ...view.current, after: after + seconds };
-      } else if (playing.current && time < LENGTH) {
+      } else if (isOpen.current && playing.current && time < LENGTH) {
         show(Math.min(LENGTH, time + seconds));
       }
       for (const listener of listeners.current) listener(now);
     });
     const visibility = new IntersectionObserver(([entry]) => { isOnScreen = entry.isIntersecting; });
     if (stage.current) visibility.observe(stage.current);
+    const patience = setTimeout(open, LONGEST_WAIT);
     return () => {
+      clearTimeout(patience);
       stopTicker();
       visibility.disconnect();
     };
-  }, [show]);
+  }, [show, open]);
 
   // Reaching the end hands the run to the player, which holds at the approval.
   useEffect(() => {
@@ -90,8 +96,9 @@ export function useShopRun() {
 
   const jump = useCallback((time: number) => {
     seek(time);
+    open();
     setIsPlaying(true);
-  }, [seek]);
+  }, [seek, open]);
 
   const togglePlay = useCallback(() => setIsPlaying((now) => !now), []);
 
@@ -122,6 +129,6 @@ export function useShopRun() {
     stage, view, listeners, phase, isPlaying,
     run: usesPlayer ? played : scrubbed,
     expiresAt: usesPlayer ? expiresAt : undefined,
-    seek, jump, togglePlay, hold, decide, replay,
+    seek, jump, togglePlay, hold, decide, replay, open,
   };
 }

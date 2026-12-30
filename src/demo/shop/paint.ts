@@ -1,5 +1,6 @@
 /** Everything in the shop that has words on it is drawn here, on small 2D canvases. */
-import type { ScreenState, TagState } from "./story";
+import { BREW_HEIGHT, BREW_WIDTH, drawBrew } from "./brew";
+import type { Screen, TagState } from "./story";
 
 const FONT = '"Schibsted Grotesk", system-ui, sans-serif';
 const INK = "#1b211e";
@@ -56,7 +57,7 @@ export function paintTag(canvas: HTMLCanvasElement, row: number, state: TagState
 const FORECAST = [0.42, 0.5, 0.46, 0.62, 0.78, 1, 0.84];
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
-export function paintScreen(canvas: HTMLCanvasElement, state: ScreenState, bars: number) {
+export function paintScreen(canvas: HTMLCanvasElement, { state, amount }: Screen, brew: CanvasImageSource) {
   const c = begin(canvas, "#0b1512");
   const { width: w, height: h } = canvas;
   if (state === "idle") return;
@@ -66,16 +67,13 @@ export function paintScreen(canvas: HTMLCanvasElement, state: ScreenState, bars:
   const x = w / 2;
   const y = h / 2;
   const r = h * 0.13;
-  if (state === "loading") {
-    c.fillStyle = "#86dcb9";
-    for (let i = -1; i <= 1; i += 1) {
-      c.beginPath();
-      c.arc(x + i * h * 0.1, y, h * 0.026, 0, Math.PI * 2);
-      c.fill();
-    }
-    return;
-  }
-  if (state === "failed") {
+  if (state === "loading" || state === "failed") {
+    // The pour starts at the upper edge of the screen.
+    const tall = h * 0.92;
+    drawBrew(c, brew, amount, x - (tall * BREW_WIDTH) / BREW_HEIGHT / 2, 0, tall);
+    if (state === "loading") return;
+    c.fillStyle = "rgb(11 21 18 / 0.72)";
+    c.fillRect(0, 0, w, h);
     c.strokeStyle = "#ff8b77";
     c.beginPath();
     c.moveTo(x - r, y - r);
@@ -101,7 +99,7 @@ export function paintScreen(canvas: HTMLCanvasElement, state: ScreenState, bars:
   const slot = (w * 0.86) / FORECAST.length;
   c.textAlign = "center";
   FORECAST.forEach((value, i) => {
-    const grown = Math.min(1, Math.max(0, bars * 1.7 - i * 0.1));
+    const grown = Math.min(1, Math.max(0, amount * 1.7 - i * 0.1));
     const height = Math.max(h * 0.012, h * 0.7 * value * grown);
     c.fillStyle = value > 0.7 ? "#ffb37a" : "#86dcb9";
     c.beginPath();

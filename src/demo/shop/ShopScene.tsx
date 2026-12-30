@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef, useState, type RefObject } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { BrewLoader } from "./BrewLoader";
 import type { ShopView } from "./story";
 import type { ShopWorld } from "./world";
 
@@ -12,13 +13,13 @@ const font = () => Promise.race([
   new Promise((resolve) => { setTimeout(resolve, 2000); }),
 ]);
 
-/** The 3D library is only downloaded here, so the agent never waits for it. */
-async function openShop(canvas: HTMLCanvasElement, isWanted: () => boolean) {
+/** The 3D library is only downloaded here, so the page itself is there without it. */
+async function openShop(canvas: HTMLCanvasElement, isWanted: () => boolean, onProgress: (part: number) => void) {
   const [{ WebGLRenderer }, { loadShop }, { createShopWorld }] = await Promise.all([import("three"), import("./load"), import("./world")]);
-  const [assets] = await Promise.all([loadShop(base), font()]);
+  const [assets] = await Promise.all([loadShop(base, (part) => onProgress(part * 0.8)), font()]);
   if (!isWanted()) return null;
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  return { renderer, world: await createShopWorld(renderer, assets) };
+  return { renderer, world: await createShopWorld(renderer, assets, (part) => onProgress(0.8 + part * 0.19)) };
 }
 
 /**
@@ -59,12 +60,20 @@ interface ShopSceneProps {
   listeners: RefObject<Set<(now: number) => void>>;
   /** Lets the stage ask where the stamp is. */
   world: RefObject<ShopWorld | null>;
+  /** Called once, when the shop is open or will not open. */
+  onOpen: () => void;
 }
 
-export const ShopScene = memo(function ShopScene({ view, listeners, world: worldRef }: ShopSceneProps) {
+export const ShopScene = memo(function ShopScene({ view, listeners, world: worldRef, onOpen }: ShopSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const freeRef = useRef<HTMLSpanElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  /** The glass is filled by the files as they arrive. */
+  const progress = useRef(0);
+  const open = useCallback(() => {
+    setStatus("ready");
+    onOpen();
+  }, [onOpen]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -75,7 +84,7 @@ export const ShopScene = memo(function ShopScene({ view, listeners, world: world
     const stops: (() => void)[] = [];
     let isAlive = true;
 
-    openShop(canvas, () => isAlive).then((shop) => {
+    openShop(canvas, () => isAlive, (part) => { progress.current = part; }).then((shop) => {
       if (!shop) return;
       const { renderer, world } = shop;
       stops.push(() => {
@@ -151,25 +160,30 @@ export const ShopScene = memo(function ShopScene({ view, listeners, world: world
         () => canvas.removeEventListener("webglcontextrestored", onRestored),
         () => window.removeEventListener("pointermove", onPointer),
       );
-      setStatus("ready");
+      // The last drop. The lights go on when the glass is full.
+      progress.current = 1;
     }).catch(() => {
       // No WebGL, or a file did not arrive. The agent works without the shop.
-      if (isAlive) setStatus("failed");
+      if (!isAlive) return;
+      setStatus("failed");
+      onOpen();
     });
 
     return () => {
       isAlive = false;
       stops.splice(0).reverse().forEach((stop) => stop());
     };
-  }, [view, listeners, worldRef]);
+  }, [view, listeners, worldRef, onOpen]);
 
   return (
     <div className="shop" data-status={status}>
       {/* The first camera position. It is there at once, and stays if 3D does not work. */}
       <img src={`${base}still.webp`} alt="A coffee shop counter in front of a green tiled wall with four shelves. A lit sign says: Agents that ask first." />
-      <canvas ref={canvasRef} aria-hidden="true" />
+      <canvas className="shop-view" ref={canvasRef} aria-hidden="true" />
       {/* The part that nothing covers. CSS decides how large it is, and the camera aims at its middle. */}
       <span className="shop-free" ref={freeRef} />
+      {/* Until everything is here the shop is still dark, and the first coffee is being made. */}
+      <div className="shop-dark"><BrewLoader progress={progress} onFull={open} /></div>
     </div>
   );
 });

@@ -14,10 +14,27 @@
 }
 
 .view { position: absolute; inset: 0; container-type: size; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.shop, .shop canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shop, .shop-view { position: absolute; inset: 0; width: 100%; height: 100%; }
 .shop-free { position: absolute; inset: 0 var(--covered) var(--under) 0; visibility: hidden; }
-.shop canvas { opacity: 0; transition: opacity 600ms ease; }
-.shop[data-status="ready"] canvas { opacity: 1; }
+.shop-view { opacity: 0; }
+.shop[data-status="ready"] .shop-view { opacity: 1; }
+
+/* The shop before it opens. When the glass is full the lights go on. */
+.shop-dark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--covered) var(--under) 0;
+  background: rgb(5 17 13 / 0.86);
+  transition: opacity 900ms ease 150ms;
+  pointer-events: none;
+}
+.shop:not([data-status="loading"]) .shop-dark { opacity: 0; }
+.shop-dark .brew { height: min(58cqh, 400px); transition: transform 700ms var(--aui-ease-out), opacity 350ms ease; }
+.shop:not([data-status="loading"]) .brew { opacity: 0; transform: translateY(10px); }
+/* The pour comes out of the dark. */
+.brew { display: block; aspect-ratio: 2 / 3; -webkit-mask: linear-gradient(transparent, #000 20%); mask: linear-gradient(transparent, #000 20%); }
 
 /*
  * The still picture lies where the scene will draw its first frame, so the
@@ -28,7 +45,7 @@
   --h: max(112cqh, 70cqw);
   --w: calc(1.6 * var(--h));
   position: absolute;
-  top: clamp(100cqh - var(--h), max((100cqh - var(--under)) / 2, 0.385 * var(--h)) - 0.5 * var(--h), 0px);
+  top: clamp(100cqh - var(--h), max((100cqh - var(--under)) / 2, 0.4 * var(--h)) - 0.5 * var(--h), 0px);
   left: clamp(100cqw - var(--w), (100cqw - var(--covered)) / 2 - 0.4163 * var(--w), 0px);
   width: var(--w);
   height: var(--h);
@@ -162,6 +179,7 @@
 .icon-button[aria-pressed="true"] { background: var(--aui-ink); color: var(--aui-surface); }
 .specimen-stage { align-self: center; padding: 20px 24px; }
 .specimen-stage > .aui-message { font-size: 23px; font-weight: 500; letter-spacing: -0.015em; }
+.specimen-stage .brew { height: 112px; margin: -8px 0 0 -14px; }
 .specimen-stage > .aui-message .aui-message-text { min-height: 6.2em; line-height: 1.38; }
 .specimen-code { position: relative; align-self: stretch; margin: 14px 16px 0; border-radius: 16px; background: #0c1713; color: #d6e8df; }
 .specimen-code pre { margin: 0; height: 100%; padding: 20px; overflow: auto; font: 13px/1.65 var(--aui-mono); }
@@ -223,6 +241,6 @@ footer .aui-button { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   .run-item { animation-name: aui-fade; }
   .run { transition: none; }
-  .shop canvas { transition: none; }
+  .shop-dark, .shop-dark .brew { transition: none; }
   :is(.dock-play, .icon-button, .dock-stop) { transition: none; }
 }
