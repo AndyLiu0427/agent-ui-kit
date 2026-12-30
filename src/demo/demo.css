@@ -1,0 +1,246 @@
+/* ---------- first screen: the shop, the agent and the bar ---------- */
+
+.stage {
+  --panel: clamp(340px, 30vw, 440px);
+  --gap: clamp(12px, 1.6vw, 24px);
+  /* What lies behind the panel on the right, and behind the bar below. */
+  --covered: calc(var(--panel) + var(--gap));
+  --under: calc(60px + var(--gap));
+  position: relative;
+  height: 100svh;
+  min-height: 300px;
+  overflow: hidden;
+  background: #17382e;
+}
+
+.view { position: absolute; inset: 0; container-type: size; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.shop, .shop-view { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shop-free { position: absolute; inset: 0 var(--covered) var(--under) 0; visibility: hidden; }
+.shop-view { opacity: 0; }
+.shop[data-status="ready"] .shop-view { opacity: 1; }
+
+/* The shop before it opens. When the glass is full the lights go on. */
+.shop-dark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--covered) var(--under) 0;
+  background: rgb(5 17 13 / 0.86);
+  transition: opacity 900ms ease 150ms;
+  pointer-events: none;
+}
+.shop:not([data-status="loading"]) .shop-dark { opacity: 0; }
+.shop-dark .brew { height: min(58cqh, 400px); transition: transform 700ms var(--aui-ease-out), opacity 350ms ease; }
+.shop:not([data-status="loading"]) .brew { opacity: 0; transform: translateY(10px); }
+/* The pour comes out of the dark. */
+.brew { display: block; aspect-ratio: 2 / 3; -webkit-mask: linear-gradient(transparent, #000 20%); mask: linear-gradient(transparent, #000 20%); }
+
+/*
+ * The still picture lies where the scene will draw its first frame, so the
+ * change can't be seen. The picture is 12% larger than the window, and the
+ * middle of the shop is at 41.6% of its width.
+ */
+.shop img {
+  --h: max(112cqh, 70cqw);
+  --w: calc(1.6 * var(--h));
+  position: absolute;
+  top: clamp(100cqh - var(--h), max((100cqh - var(--under)) / 2, 0.4 * var(--h)) - 0.5 * var(--h), 0px);
+  left: clamp(100cqw - var(--w), (100cqw - var(--covered)) / 2 - 0.4163 * var(--w), 0px);
+  width: var(--w);
+  height: var(--h);
+  max-width: none;
+}
+
+/* ---------- agent ---------- */
+
+.run {
+  position: absolute;
+  inset: var(--gap) var(--gap) var(--gap) auto;
+  display: flex;
+  flex-direction: column;
+  width: var(--panel);
+  overflow: hidden;
+  border-radius: 26px;
+  background: var(--aui-surface);
+  color: var(--aui-ink);
+  clip-path: inset(0 0 var(--cut, 60%) 0 round 26px);
+  transition: clip-path 420ms var(--aui-ease-out);
+  /* New text changes nothing outside, so the browser never has to look. */
+  contain: strict;
+}
+.run-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.run-log:focus-visible { outline: 2px solid var(--aui-accent); outline-offset: -4px; border-radius: 26px; }
+.run-steps { display: flex; flex-direction: column; gap: 14px; padding: 22px; }
+.run-ask {
+  align-self: end;
+  margin: 0 0 4px;
+  padding: 10px 16px;
+  border-radius: 18px 18px 5px 18px;
+  background: var(--aui-accent);
+  color: var(--aui-on-accent);
+  font-weight: 600;
+}
+.run .aui-message { font-size: 24px; font-weight: 550; letter-spacing: -0.02em; }
+.run .aui-message-text { line-height: 1.28; }
+.run-item { animation: run-in 260ms var(--aui-ease-out); }
+@keyframes run-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- the bar ---------- */
+
+.dock {
+  position: absolute;
+  bottom: var(--gap);
+  left: calc((100% - var(--covered)) / 2);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(560px, 100% - var(--covered) - 2 * var(--gap));
+  height: 60px;
+  padding: 0 8px;
+  border-radius: 20px;
+  background: var(--aui-surface);
+  color: var(--aui-ink);
+  box-shadow: var(--lift);
+  transform: translateX(-50%);
+}
+.dock-play, .icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--aui-well);
+  color: inherit;
+  cursor: pointer;
+  transition: transform 140ms var(--aui-ease-out), background-color 140ms ease;
+}
+.dock-play { background: var(--aui-accent); color: var(--aui-on-accent); }
+:is(.dock-play, .icon-button):active { transform: scale(0.95); }
+.dock-rail { --place: 0; position: relative; flex: 1; height: 44px; margin-inline: 17px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.dock-line { position: absolute; inset: calc(50% - 2px) 0 auto; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--aui-ink) 26%, var(--aui-surface)); }
+.dock-fill { position: absolute; inset: 0; background: var(--aui-accent); transform: scaleX(var(--place)); transform-origin: 0 50%; }
+/* As wide as the rail, so it can move without layout. The stops hide it when it passes them. */
+.dock-head { position: absolute; inset: 0; transform: translateX(calc(var(--place) * 100%)); }
+.dock-head::before { content: ""; position: absolute; top: calc(50% - 6px); left: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--aui-accent); }
+.dock-rail input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.dock-rail:has(input:focus-visible) .dock-line { outline: 2px solid var(--aui-accent); outline-offset: 6px; }
+.dock-stop {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--aui-surface);
+  color: var(--aui-ink);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: transform 160ms var(--aui-ease-out), background-color 140ms ease;
+}
+/* A larger target than it looks. */
+.dock-stop::after { content: ""; position: absolute; inset: -5px; }
+.dock-stop:active { transform: translate(-50%, -50%) scale(0.92); }
+.dock-rail[data-locked="true"] { opacity: 0.55; }
+.dock-rail[data-locked="true"] * { cursor: default; }
+:is(.dock-play, .dock-stop, .icon-button):focus-visible { outline: 2px solid var(--aui-accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .dock-stop:hover:not(:disabled), .icon-button:hover { background: var(--aui-line); }
+}
+
+/* ---------- components ---------- */
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space);
+  padding: var(--space);
+}
+.specimen {
+  display: grid;
+  grid-template-rows: auto minmax(400px, 1fr) auto;
+  overflow: hidden;
+  border-radius: 26px;
+  background: var(--aui-surface);
+}
+.specimen header { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 0 24px; }
+.specimen h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+.icon-button[aria-pressed="true"] { background: var(--aui-ink); color: var(--aui-surface); }
+.specimen-stage { align-self: center; padding: 20px 24px; }
+.specimen-stage > .aui-message { font-size: 23px; font-weight: 500; letter-spacing: -0.015em; }
+.specimen-stage .brew { height: 112px; margin: -8px 0 0 -14px; }
+.specimen-stage > .aui-message .aui-message-text { min-height: 6.2em; line-height: 1.38; }
+.specimen-code { position: relative; align-self: stretch; margin: 14px 16px 0; border-radius: 16px; background: #0c1713; color: #d6e8df; }
+.specimen-code pre { margin: 0; height: 100%; padding: 20px; overflow: auto; font: 13px/1.65 var(--aui-mono); }
+.specimen-code pre:focus-visible { outline: 2px solid #86dcb9; outline-offset: -3px; border-radius: 16px; }
+.copy { position: absolute; right: 10px; bottom: 10px; }
+.specimen-states { display: flex; flex-wrap: wrap; gap: 2px; padding: 14px 16px 16px; }
+.specimen-states button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--aui-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.specimen-states button[aria-pressed="true"] { background: var(--aui-well); color: var(--aui-ink); }
+.specimen-states button:focus-visible { outline: 2px solid var(--aui-accent); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .specimen-states button:hover { color: var(--aui-ink); } }
+@media (pointer: coarse) { .specimen-states button { min-height: 44px; } }
+
+footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 calc(var(--space) + 8px) var(--space); color: var(--aui-muted); }
+footer p { margin: 0; }
+footer .aui-button { text-decoration: none; }
+
+/* ---------- smaller screens ---------- */
+
+@media (max-width: 1099px) {
+  .gallery { grid-template-columns: minmax(0, 1fr); max-width: 640px; margin-inline: auto; }
+  .specimen { grid-template-rows: auto auto auto; }
+  /* The buttons stay where they are when the state below them changes its height. */
+  .specimen-states { grid-row: 2; }
+  .specimen-stage { align-self: start; }
+  .specimen-code { min-height: 300px; }
+}
+
+/* Narrow and tall: the shop on top, the agent below. */
+@media (max-width: 899px) and (max-aspect-ratio: 13/10) {
+  .stage { --covered: 0px; --under: 28px; --gap: 10px; display: flex; flex-direction: column; background: var(--page); }
+  .view { position: relative; inset: auto; flex: 0 0 44svh; }
+  .shop { overflow: hidden; border-radius: 0 0 26px 26px; }
+  .dock { position: relative; bottom: auto; left: auto; flex: none; width: auto; height: 56px; margin: -28px 14px 0; transform: none; }
+  .run { position: relative; inset: auto; flex: 1; width: auto; margin: var(--gap); }
+  .run-steps { gap: 12px; padding: 18px; }
+  .run .aui-message { font-size: 21px; }
+}
+
+/* Short: a phone on its side, or a small laptop window. */
+@media (max-height: 640px) and (min-aspect-ratio: 13/10) {
+  .stage { --panel: clamp(300px, 34vw, 360px); --gap: 10px; }
+  .dock .icon-button { display: none; }
+  .run-steps { gap: 10px; padding: 16px; }
+  .run .aui-message { font-size: 19px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-item { animation-name: aui-fade; }
+  .run { transition: none; }
+  .shop-dark, .shop-dark .brew { transition: none; }
+  :is(.dock-play, .icon-button, .dock-stop) { transition: none; }
+}
